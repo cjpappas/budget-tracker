@@ -49,7 +49,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         for (final FieldError fieldError : ex.getBindingResult().getFieldErrors()) {
             final String message = fieldError.getDefaultMessage();
             errors.computeIfAbsent(fieldError.getField(), k -> new ArrayList<>())
-                    .add(message);
+                    .add(message != null ? message : "in invalid");
         }
 
         final ProblemDetail problem = ex.getBody();
