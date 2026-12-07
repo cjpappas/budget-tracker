@@ -1,0 +1,45 @@
+services:
+  api:
+    image: ghcr.io/cpappas/budget-tracker-api:latest
+    env_file: .env
+    ports:
+      - 8080:8080
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+  worker:
+    image: ghcr.io/cpappas/budget-tracker-worker:latest
+    env_file: .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+  postgres:
+    image: postgres:17-alpine
+    env_file: .env
+    volumes:
+      - budget_tracker_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h localhost -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+  rabbitmq:
+    image: rabbitmq:4-alpine
+    hostname: btrabbitmq
+    env_file: .env
+    volumes:
+      - budget_tracker_rabbitmqdata:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+
+volumes:
+  budget_tracker_pgdata:
+  budget_tracker_rabbitmqdata:
