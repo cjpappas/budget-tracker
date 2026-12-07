@@ -1,4 +1,4 @@
-package com.cjpappas.budget.tracker.core.exceptions;
+package com.cjpappas.budget.tracker.exceptions;
 
 public class NotFoundException extends RuntimeException {
     public NotFoundException(String resource, Object id) {
