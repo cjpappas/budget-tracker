@@ -2,6 +2,9 @@ services:
   api:
     image: ghcr.io/cpappas/budget-tracker-api:latest
     env_file: .env
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5434
     ports:
       - 8080:8080
     depends_on:
@@ -12,6 +15,9 @@ services:
   worker:
     image: ghcr.io/cpappas/budget-tracker-worker:latest
     env_file: .env
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
     depends_on:
       postgres:
         condition: service_healthy
@@ -22,6 +28,8 @@ services:
     env_file: .env
     volumes:
       - budget_tracker_pgdata:/var/lib/postgresql/data
+    ports:
+      - 5434:5432
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h localhost -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
