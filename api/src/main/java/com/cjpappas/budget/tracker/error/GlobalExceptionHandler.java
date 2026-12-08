@@ -1,5 +1,6 @@
 package com.cjpappas.budget.tracker.error;
 
+import com.cjpappas.budget.tracker.exceptions.BusinessRuleException;
 import com.cjpappas.budget.tracker.exceptions.NotFoundException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -26,13 +27,18 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(NotFoundException.class)
-    ProblemDetail handleNotFound(NotFoundException e) {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());
+    ProblemDetail handleNotFound(NotFoundException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
+    }
+
+    @ExceptionHandler(BusinessRuleException.class)
+    ProblemDetail handleBusinessRuleException(BusinessRuleException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
     }
 
     @ExceptionHandler(Exception.class)
-    ProblemDetail handleUnexpected(Exception e) {
-        log.error("Unhandled exception", e);
+    ProblemDetail handleUnexpected(Exception ex) {
+        log.error("Unhandled exception", ex);
         return ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, "Unexpected error");
     }
 
