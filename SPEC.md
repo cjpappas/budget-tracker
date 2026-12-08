@@ -231,7 +231,7 @@ Each milestone ends usable and deployable; stop after any of them and you still 
 - [x] Docker Compose: api (serving the Angular build), worker, postgres, rabbitmq; `.env.example`
 - [x] Multi-module Maven project (core, api, worker); layered structure, DTOs, global error handling, OpenAPI
 - [x] Flyway baseline migration (local runs: `.env` holds only credentials; Compose sets `DB_HOST`/`DB_PORT` on api and worker; postgres published on `127.0.0.1:5434`, which `application.properties` defaults to; worker sets `spring.flyway.enabled=false` so only the api migrates)
-- [ ] Accounts CRUD (balance derived from transactions)
+- [x] Accounts CRUD (balance derived from transactions; until the transaction table exists, `AccountService.balanceOf` returns the opening balance — swap it for an opening balance + `SUM(amount_cents)` query, grouped by account for the list endpoint, when transactions land)
 - [ ] Categories CRUD with parent and kind (income / expense / transfer)
 - [ ] Angular shell: routing, layout, API service (generated from `/v3/api-docs`; then switch springdoc to `springdoc-openapi-starter-webmvc-api` to drop Swagger UI and remove the `/swagger-ui/**` and `/swagger-ui.html` matchers from `SecurityConfig`), error interceptor
 - [ ] Accounts and categories screens
