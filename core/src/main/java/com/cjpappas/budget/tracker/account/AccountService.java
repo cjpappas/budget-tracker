@@ -24,7 +24,7 @@ public class AccountService {
     }
 
     @Transactional
-    public Account create(String name, AccountType type, String currency, long openingBalanceCents) {
+    public Account create(String name, AccountType type, String currency, Long openingBalanceCents) {
         return accountRepository.save(new Account(name, type, currency, openingBalanceCents));
     }
 
