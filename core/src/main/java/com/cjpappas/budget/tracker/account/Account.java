@@ -37,4 +37,11 @@ public class Account {
 
     @UpdateTimestamp
     private Instant updatedAt;
+
+    public Account(String name, AccountType type, String currency, long openingBalanceCents) {
+        this.name = name;
+        this.type = type;
+        this.currency = currency;
+        this.openingBalanceCents = openingBalanceCents;
+    }
 }
