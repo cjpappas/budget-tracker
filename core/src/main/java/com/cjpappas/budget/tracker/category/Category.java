@@ -41,4 +41,10 @@ public class Category {
 
     @UpdateTimestamp
     private Instant updatedAt;
+
+    public Category(String name, CategoryKind kind, @Nullable Category parent) {
+        this.name = name;
+        this.kind = kind;
+        this.parent = parent;
+    }
 }
