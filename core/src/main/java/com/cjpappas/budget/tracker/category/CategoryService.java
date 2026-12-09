@@ -4,7 +4,6 @@ import com.cjpappas.budget.tracker.exceptions.BusinessRuleException;
 import com.cjpappas.budget.tracker.exceptions.NotFoundException;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
-import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,38 +20,21 @@ public class CategoryService {
     }
 
     @Transactional
-    public Category create(String name, CategoryKind kind, @Nullable Long parentId) {
-        Category parent = parentId == null ? null : get(parentId);
+    public Category create(String name, CategoryKind kind) {
+        String trimmed = name.strip();
+        requireUniqueName(trimmed);
 
-        if (parent != null) {
-            requireNoParent(parent);
-            requireSameKindAsParent(parent, kind);
-        }
-
-        return categoryRepository.save(new Category(name, kind, parent));
+        return categoryRepository.save(new Category(trimmed, kind));
     }
 
     @Transactional
-    public Category update(Long id, String name, CategoryKind kind, @Nullable Long parentId) {
-        if (id.equals(parentId)) {
-            throw new BusinessRuleException("A category can't be its own parent");
-        }
-
+    public Category update(Long id, String name, CategoryKind kind) {
         Category category = get(id);
-        Category parent = parentId == null ? null : get(parentId);
 
-        if (parent != null) {
-            requireNoParent(parent);
-            requireSameKindAsParent(parent, kind);
-            requireNoChildren(category, "Can't add a category with children to a parent");
-        }
+        String trimmed = name.strip();
+        requireUniqueName(trimmed, id);
 
-        if (category.getKind() != kind) {
-            requireNoChildren(category, "Can't change the kind of a category that has children");
-        }
-
-        category.setName(name);
-        category.setParent(parent);
+        category.setName(trimmed);
         category.setKind(kind);
 
         return category;
@@ -62,8 +44,6 @@ public class CategoryService {
     public void delete(Long id) {
         Category category = get(id);
 
-        requireNoChildren(category, "Can't delete a category that has children");
-
         categoryRepository.delete(category);
     }
 
@@ -71,21 +51,15 @@ public class CategoryService {
         return categoryRepository.findById(id).orElseThrow(() -> new NotFoundException("Category", id));
     }
 
-    private void requireNoParent(Category category) {
-        if (category.getParent() != null) {
-            throw new BusinessRuleException("Categories can only be nested two levels deep");
+    private void requireUniqueName(String name) {
+        if (categoryRepository.existsByNameIgnoreCase(name)) {
+            throw new BusinessRuleException("A category named '%s' already exists".formatted(name));
         }
     }
 
-    private void requireSameKindAsParent(Category parent, CategoryKind kind) {
-        if (parent.getKind() != kind) {
-            throw new BusinessRuleException("Child categories must be the same kind as the parent");
-        }
-    }
-
-    private void requireNoChildren(Category category, String message) {
-        if (categoryRepository.existsByParentId(category.getId())) {
-            throw new BusinessRuleException(message);
+    private void requireUniqueName(String name, Long id) {
+        if (categoryRepository.existsByNameIgnoreCaseAndIdNot(name, id)) {
+            throw new BusinessRuleException("A category named '%s' already exists".formatted(name));
         }
     }
 }

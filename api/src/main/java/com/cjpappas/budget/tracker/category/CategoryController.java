@@ -29,13 +29,13 @@ public class CategoryController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public CategoryResponse create(@Valid @RequestBody CreateCategoryRequest request) {
-        Category category = categoryService.create(request.name(), request.kind(), request.parentId());
+        Category category = categoryService.create(request.name(), request.kind());
         return CategoryResponse.from(category);
     }
 
     @PutMapping("/{id}")
     public CategoryResponse update(@PathVariable Long id, @Valid @RequestBody UpdateCategoryRequest request) {
-        Category category = categoryService.update(id, request.name(), request.kind(), request.parentId());
+        Category category = categoryService.update(id, request.name(), request.kind());
         return CategoryResponse.from(category);
     }
 

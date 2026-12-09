@@ -6,6 +6,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 
+import com.cjpappas.budget.tracker.exceptions.BusinessRuleException;
 import com.cjpappas.budget.tracker.exceptions.NotFoundException;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -43,7 +44,7 @@ class CategoryControllerTest {
     @Test
     void createReturns201WithCategory() {
         Category category = category(1L);
-        given(categoryService.create("Food", CategoryKind.EXPENSE, null)).willReturn(category);
+        given(categoryService.create("Food", CategoryKind.EXPENSE)).willReturn(category);
 
         MvcTestResult result = mvc.post()
                 .uri("/api/v1/categories")
@@ -96,12 +97,31 @@ class CategoryControllerTest {
     }
 
     @Test
+    void createReturns409WhenNameTaken() {
+        given(categoryService.create("Food", CategoryKind.EXPENSE))
+                .willThrow(new BusinessRuleException("A category named 'Food' already exists"));
+
+        MvcTestResult result = mvc.post()
+                .uri("/api/v1/categories")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{ \"name\": \"Food\", \"kind\": \"EXPENSE\" }")
+                .with(csrf())
+                .exchange();
+
+        assertAll(
+                () -> assertThat(result).hasStatus(HttpStatus.CONFLICT),
+                () -> assertThat(result)
+                        .bodyJson()
+                        .extractingPath("$.detail")
+                        .isEqualTo("A category named 'Food' already exists"));
+    }
+
+    @Test
     void updateReturns200WithUpdatedName() {
         Category category = category(1L);
         category.setName("Transport");
 
-        given(categoryService.update(1L, "Transport", CategoryKind.EXPENSE, null))
-                .willReturn(category);
+        given(categoryService.update(1L, "Transport", CategoryKind.EXPENSE)).willReturn(category);
 
         MvcTestResult result = mvc.put()
                 .uri("/api/v1/categories/1")
@@ -117,7 +137,7 @@ class CategoryControllerTest {
 
     @Test
     void updateReturns404WhenCategoryMissing() {
-        given(categoryService.update(99L, "Food", CategoryKind.EXPENSE, null))
+        given(categoryService.update(99L, "Food", CategoryKind.EXPENSE))
                 .willThrow(new NotFoundException("Category", 99L));
 
         MvcTestResult result = mvc.put()
@@ -128,6 +148,44 @@ class CategoryControllerTest {
                 .exchange();
 
         assertThat(result).hasStatus(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void updateReturns409WhenNameTaken() {
+        given(categoryService.update(1L, "Food", CategoryKind.EXPENSE))
+                .willThrow(new BusinessRuleException("A category named 'Food' already exists"));
+
+        MvcTestResult result = mvc.put()
+                .uri("/api/v1/categories/1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{ \"name\": \"Food\", \"kind\": \"EXPENSE\" }")
+                .with(csrf())
+                .exchange();
+
+        assertAll(
+                () -> assertThat(result).hasStatus(HttpStatus.CONFLICT),
+                () -> assertThat(result)
+                        .bodyJson()
+                        .extractingPath("$.detail")
+                        .isEqualTo("A category named 'Food' already exists"));
+    }
+
+    @Test
+    void updateReturns400WhenNameInvalid() {
+        MvcTestResult result = mvc.put()
+                .uri("/api/v1/categories/1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{ \"name\": \"\", \"kind\": \"EXPENSE\" }")
+                .with(csrf())
+                .exchange();
+
+        assertAll(
+                () -> assertThat(result).hasStatus(HttpStatus.BAD_REQUEST),
+                () -> assertThat(result).bodyJson().extractingPath("$.detail").isEqualTo("Validation failed"),
+                () -> assertThat(result)
+                        .bodyJson()
+                        .extractingPath("$.errors.name[0]")
+                        .isEqualTo("must not be blank"));
     }
 
     @Test
@@ -149,7 +207,7 @@ class CategoryControllerTest {
     }
 
     private static Category category(long id) {
-        Category category = new Category("Food", CategoryKind.EXPENSE, null);
+        Category category = new Category("Food", CategoryKind.EXPENSE);
         category.setId(id);
         return category;
     }

@@ -6,12 +6,10 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.cjpappas.budget.tracker.exceptions.BusinessRuleException;
 import com.cjpappas.budget.tracker.exceptions.NotFoundException;
 import java.util.Optional;
-import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -28,195 +26,102 @@ class CategoryServiceTest {
     private CategoryService categoryService;
 
     @Test
-    void createThrowsNotFoundWhenParentMissing() {
-        given(categoryRepository.findById(1L)).willReturn(Optional.empty());
+    void createRejectsDuplicateName() {
+        given(categoryRepository.existsByNameIgnoreCase("Food")).willReturn(true);
 
-        assertThatThrownBy(() -> categoryService.create("Groceries", CategoryKind.EXPENSE, 1L))
-                .isInstanceOf(NotFoundException.class)
-                .hasMessage("Category 1 not found");
-    }
-
-    @Test
-    void createRejectsParentThatHasAParent() {
-        Category food = category(1L, "Food", CategoryKind.EXPENSE, null);
-        Category groceries = category(2L, "Groceries", CategoryKind.EXPENSE, food);
-        given(categoryRepository.findById(2L)).willReturn(Optional.of(groceries));
-
-        assertThatThrownBy(() -> categoryService.create("Vegetables", CategoryKind.EXPENSE, 2L))
+        assertThatThrownBy(() -> categoryService.create("Food", CategoryKind.EXPENSE))
                 .isInstanceOf(BusinessRuleException.class)
-                .hasMessage("Categories can only be nested two levels deep");
+                .hasMessage("A category named 'Food' already exists");
 
         verify(categoryRepository, never()).save(any());
     }
 
     @Test
-    void createRejectsDifferentKindToParent() {
-        Category food = category(1L, "Food", CategoryKind.EXPENSE, null);
-        given(categoryRepository.findById(1L)).willReturn(Optional.of(food));
+    void createSavesCategory() {
+        given(categoryRepository.existsByNameIgnoreCase("Food")).willReturn(false);
+        given(categoryRepository.save(any())).willAnswer(inv -> inv.getArgument(0));
 
-        assertThatThrownBy(() -> categoryService.create("Groceries", CategoryKind.INCOME, 1L))
-                .isInstanceOf(BusinessRuleException.class)
-                .hasMessage("Child categories must be the same kind as the parent");
-
-        verify(categoryRepository, never()).save(any());
-    }
-
-    @Test
-    void createSavesCategoryWithNoParent() {
-        given(categoryRepository.save(any(Category.class))).willAnswer(invocation -> invocation.getArgument(0));
-
-        Category created = categoryService.create("Groceries", CategoryKind.EXPENSE, null);
+        Category created = categoryService.create("Food", CategoryKind.EXPENSE);
 
         assertThat(created)
-                .extracting(Category::getName, Category::getKind, Category::getParent)
-                .containsExactly("Groceries", CategoryKind.EXPENSE, null);
+                .extracting(Category::getName, Category::getKind)
+                .containsExactly("Food", CategoryKind.EXPENSE);
     }
 
     @Test
-    void createSavesCategoryUnderParent() {
-        Category food = category(1L, "Food", CategoryKind.EXPENSE, null);
-        given(categoryRepository.findById(1L)).willReturn(Optional.of(food));
-        given(categoryRepository.save(any(Category.class))).willAnswer(invocation -> invocation.getArgument(0));
+    void createStripsWhitespaceFromName() {
+        given(categoryRepository.existsByNameIgnoreCase("Food")).willReturn(false);
+        given(categoryRepository.save(any())).willAnswer(inv -> inv.getArgument(0));
 
-        Category created = categoryService.create("Groceries", CategoryKind.EXPENSE, 1L);
+        Category created = categoryService.create("  Food ", CategoryKind.EXPENSE);
 
-        assertThat(created.getParent()).isSameAs(food);
-    }
-
-    @Test
-    void updateRejectsCategoryAsItsOwnParent() {
-        assertThatThrownBy(() -> categoryService.update(1L, "Food", CategoryKind.EXPENSE, 1L))
-                .isInstanceOf(BusinessRuleException.class)
-                .hasMessage("A category can't be its own parent");
-
-        verifyNoInteractions(categoryRepository);
+        assertThat(created.getName()).isEqualTo("Food");
     }
 
     @Test
     void updateThrowsNotFoundWhenCategoryMissing() {
         given(categoryRepository.findById(1L)).willReturn(Optional.empty());
 
-        assertThatThrownBy(() -> categoryService.update(1L, "Groceries", CategoryKind.EXPENSE, null))
+        assertThatThrownBy(() -> categoryService.update(1L, "Food", CategoryKind.EXPENSE))
                 .isInstanceOf(NotFoundException.class)
                 .hasMessage("Category 1 not found");
     }
 
     @Test
-    void updateThrowsNotFoundWhenParentMissing() {
-        Category food = category(1L, "Food", CategoryKind.EXPENSE, null);
+    void updateRejectsDuplicateName() {
+        Category food = category(1L, "Food", CategoryKind.EXPENSE);
         given(categoryRepository.findById(1L)).willReturn(Optional.of(food));
-        given(categoryRepository.findById(2L)).willReturn(Optional.empty());
+        given(categoryRepository.existsByNameIgnoreCaseAndIdNot("Groceries", 1L))
+                .willReturn(true);
 
-        assertThatThrownBy(() -> categoryService.update(1L, "Groceries", CategoryKind.EXPENSE, 2L))
-                .isInstanceOf(NotFoundException.class)
-                .hasMessage("Category 2 not found");
-    }
-
-    @Test
-    void updateRejectsParentThatHasAParent() {
-        Category food = category(1L, "Food", CategoryKind.EXPENSE, null);
-        Category groceries = category(2L, "Groceries", CategoryKind.EXPENSE, food);
-        Category vegetables = category(3L, "Vegetables", CategoryKind.EXPENSE, null);
-        given(categoryRepository.findById(2L)).willReturn(Optional.of(groceries));
-        given(categoryRepository.findById(3L)).willReturn(Optional.of(vegetables));
-
-        assertThatThrownBy(() -> categoryService.update(3L, "Vegetables", CategoryKind.EXPENSE, 2L))
+        assertThatThrownBy(() -> categoryService.update(1L, "Groceries", CategoryKind.EXPENSE))
                 .isInstanceOf(BusinessRuleException.class)
-                .hasMessage("Categories can only be nested two levels deep");
+                .hasMessage("A category named 'Groceries' already exists");
+
+        assertThat(food.getName()).isEqualTo("Food");
     }
 
     @Test
-    void updateRejectsDifferentKindToParent() {
-        Category food = category(1L, "Food", CategoryKind.EXPENSE, null);
-        Category groceries = category(2L, "Groceries", CategoryKind.EXPENSE, food);
+    void updateAllowsKeepingSameName() {
+        Category food = category(1L, "Food", CategoryKind.EXPENSE);
         given(categoryRepository.findById(1L)).willReturn(Optional.of(food));
-        given(categoryRepository.findById(2L)).willReturn(Optional.of(groceries));
+        given(categoryRepository.existsByNameIgnoreCaseAndIdNot("Food", 1L)).willReturn(false);
 
-        assertThatThrownBy(() -> categoryService.update(2L, "Groceries", CategoryKind.INCOME, 1L))
-                .isInstanceOf(BusinessRuleException.class)
-                .hasMessage("Child categories must be the same kind as the parent");
-    }
-
-    @Test
-    void updateRejectsGivingParentToCategoryWithChildren() {
-        Category food = category(1L, "Food", CategoryKind.EXPENSE, null);
-        Category groceries = category(2L, "Groceries", CategoryKind.EXPENSE, null);
-        given(categoryRepository.findById(1L)).willReturn(Optional.of(food));
-        given(categoryRepository.findById(2L)).willReturn(Optional.of(groceries));
-        given(categoryRepository.existsByParentId(2L)).willReturn(true);
-
-        assertThatThrownBy(() -> categoryService.update(2L, "Groceries", CategoryKind.EXPENSE, 1L))
-                .isInstanceOf(BusinessRuleException.class)
-                .hasMessage("Can't add a category with children to a parent");
-    }
-
-    @Test
-    void updateRejectsKindWhenCategoryHasChildren() {
-        Category food = category(1L, "Food", CategoryKind.EXPENSE, null);
-        given(categoryRepository.findById(1L)).willReturn(Optional.of(food));
-        given(categoryRepository.existsByParentId(1L)).willReturn(true);
-
-        assertThatThrownBy(() -> categoryService.update(1L, "Food", CategoryKind.INCOME, null))
-                .isInstanceOf(BusinessRuleException.class)
-                .hasMessage("Can't change the kind of a category that has children");
-
-        assertThat(food.getKind()).isEqualTo(CategoryKind.EXPENSE);
-    }
-
-    @Test
-    void updateChangesKindChangeWhenCategoryHasNoChildren() {
-        Category food = category(1L, "Food", CategoryKind.EXPENSE, null);
-        given(categoryRepository.findById(1L)).willReturn(Optional.of(food));
-        given(categoryRepository.existsByParentId(1L)).willReturn(false);
-
-        Category updated = categoryService.update(1L, "Food", CategoryKind.INCOME, null);
+        Category updated = categoryService.update(1L, "Food", CategoryKind.INCOME);
 
         assertThat(updated.getKind()).isEqualTo(CategoryKind.INCOME);
     }
 
     @Test
-    void updateAppliesNameAndParent() {
-        Category food = category(1L, "Food", CategoryKind.EXPENSE, null);
-        Category groceries = category(2L, "Groceries", CategoryKind.EXPENSE, null);
+    void updateAppliesNameAndKind() {
+        Category food = category(1L, "Food", CategoryKind.EXPENSE);
         given(categoryRepository.findById(1L)).willReturn(Optional.of(food));
-        given(categoryRepository.findById(2L)).willReturn(Optional.of(groceries));
-        given(categoryRepository.existsByParentId(2L)).willReturn(false);
+        given(categoryRepository.existsByNameIgnoreCaseAndIdNot("Transport", 1L))
+                .willReturn(false);
 
-        Category updated = categoryService.update(2L, "Groceries", CategoryKind.EXPENSE, 1L);
+        Category updated = categoryService.update(1L, "Transport", CategoryKind.INCOME);
 
-        assertThat(updated.getName()).isEqualTo("Groceries");
-        assertThat(updated.getParent()).isSameAs(food);
+        assertThat(updated)
+                .extracting(Category::getName, Category::getKind)
+                .containsExactly("Transport", CategoryKind.INCOME);
     }
 
     @Test
-    void updateMovesChildToTopLevel() {
-        Category food = category(1L, "Food", CategoryKind.EXPENSE, null);
-        Category groceries = category(2L, "Food", CategoryKind.EXPENSE, food);
-        given(categoryRepository.findById(2L)).willReturn(Optional.of(groceries));
+    void updateStripsWhitespaceFromName() {
+        Category food = category(1L, "Food", CategoryKind.EXPENSE);
+        given(categoryRepository.findById(1L)).willReturn(Optional.of(food));
+        given(categoryRepository.existsByNameIgnoreCaseAndIdNot("Transport", 1L))
+                .willReturn(false);
 
-        Category updated = categoryService.update(2L, "Groceries", CategoryKind.EXPENSE, null);
+        Category updated = categoryService.update(1L, "  Transport  ", CategoryKind.INCOME);
 
-        assertThat(updated.getParent()).isNull();
+        assertThat(updated.getName()).isEqualTo("Transport");
     }
 
     @Test
-    void deleteRejectsCategoryWithChildren() {
-        Category food = category(1L, "Food", CategoryKind.EXPENSE, null);
+    void deleteRemovesCategory() {
+        Category food = category(1L, "Food", CategoryKind.EXPENSE);
         given(categoryRepository.findById(1L)).willReturn(Optional.of(food));
-        given(categoryRepository.existsByParentId(1L)).willReturn(true);
-
-        assertThatThrownBy(() -> categoryService.delete(1L))
-                .isInstanceOf(BusinessRuleException.class)
-                .hasMessage("Can't delete a category that has children");
-
-        verify(categoryRepository, never()).delete(any());
-    }
-
-    @Test
-    void deleteRemovesCategoryWithNoChildren() {
-        Category food = category(1L, "Food", CategoryKind.EXPENSE, null);
-        given(categoryRepository.findById(1L)).willReturn(Optional.of(food));
-        given(categoryRepository.existsByParentId(1L)).willReturn(false);
 
         categoryService.delete(1L);
 
@@ -232,8 +137,8 @@ class CategoryServiceTest {
                 .hasMessage("Category 1 not found");
     }
 
-    private static Category category(Long id, String name, CategoryKind kind, @Nullable Category parent) {
-        Category category = new Category(name, kind, parent);
+    private static Category category(Long id, String name, CategoryKind kind) {
+        Category category = new Category(name, kind);
         category.setId(id);
         return category;
     }
