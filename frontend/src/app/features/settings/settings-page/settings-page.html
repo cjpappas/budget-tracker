@@ -1,0 +1,8 @@
+<h2>Categories</h2>
+@if (categories.hasValue()) {
+    <ul>
+        @for (c of categories.value(); track c.id) {
+            <li>{{ c.name }} ({{ c.kind }})</li>
+        }
+    </ul>
+}
