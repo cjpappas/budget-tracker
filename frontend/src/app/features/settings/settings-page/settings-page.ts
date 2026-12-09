@@ -1,7 +1,5 @@
 import { Component, inject, resource } from '@angular/core';
 import { CategoryApi } from '../category-api';
-import { Api } from '../../../api/api';
-import { getAccount } from '../../../api/functions';
 
 @Component({
   imports: [],
