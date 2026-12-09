@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 
+import com.cjpappas.budget.tracker.exceptions.BusinessRuleException;
 import com.cjpappas.budget.tracker.exceptions.NotFoundException;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -37,6 +38,16 @@ class GlobalExceptionHandlerTest {
                 () -> assertThat(result).hasStatus(HttpStatus.NOT_FOUND),
                 () -> assertThat(result).hasContentType(MediaType.APPLICATION_PROBLEM_JSON),
                 () -> assertThat(result).bodyJson().extractingPath("$.detail").isEqualTo("Thing 42 not found"));
+    }
+
+    @Test
+    void conflictReturnsProblemDetail() {
+        MvcTestResult result = mvc.get().uri("/test/conflict").exchange();
+
+        assertAll(
+                () -> assertThat(result).hasStatus(HttpStatus.CONFLICT),
+                () -> assertThat(result).hasContentType(MediaType.APPLICATION_PROBLEM_JSON),
+                () -> assertThat(result).bodyJson().extractingPath("$.detail").isEqualTo("Violated some rule"));
     }
 
     @Test
@@ -76,6 +87,11 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/test/not-found")
         void notFound() {
             throw new NotFoundException("Thing", 42);
+        }
+
+        @GetMapping("/test/conflict")
+        void conflict() {
+            throw new BusinessRuleException("Violated some rule");
         }
 
         @GetMapping("/test/unexpected")
