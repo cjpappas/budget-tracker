@@ -20,38 +20,16 @@ public class CategoryService {
         return List.copyOf(categoryRepository.findAll(Sort.by("name")));
     }
 
-    private Category get(Long id) {
-        return categoryRepository.findById(id).orElseThrow(() -> new NotFoundException("Category", id));
-    }
-
-    private void requireNotChild(Category parent) {
-        if (parent.getParent() != null) {
-            throw new BusinessRuleException("Categories can only be nested two levels deep");
-        }
-    }
-
-    private void requireSameKind(Category parent, CategoryKind kind) {
-        if (parent.getKind() != kind) {
-            throw new BusinessRuleException("Child categories must be the same kind as the parent");
-        }
-    }
-
     @Transactional
     public Category create(String name, CategoryKind kind, @Nullable Long parentId) {
         Category parent = parentId == null ? null : get(parentId);
 
         if (parent != null) {
-            requireNotChild(parent);
-            requireSameKind(parent, kind);
+            requireNoParent(parent);
+            requireSameKindAsParent(parent, kind);
         }
 
         return categoryRepository.save(new Category(name, kind, parent));
-    }
-
-    private void requireNoChildren(Category category, String message) {
-        if (categoryRepository.existsByParentId(category.getId())) {
-            throw new BusinessRuleException(message);
-        }
     }
 
     @Transactional
@@ -64,8 +42,8 @@ public class CategoryService {
         Category parent = parentId == null ? null : get(parentId);
 
         if (parent != null) {
-            requireNotChild(parent);
-            requireSameKind(parent, kind);
+            requireNoParent(parent);
+            requireSameKindAsParent(parent, kind);
             requireNoChildren(category, "Can't add a category with children to a parent");
         }
 
@@ -87,5 +65,27 @@ public class CategoryService {
         requireNoChildren(category, "Can't delete a category that has children");
 
         categoryRepository.delete(category);
+    }
+
+    private Category get(Long id) {
+        return categoryRepository.findById(id).orElseThrow(() -> new NotFoundException("Category", id));
+    }
+
+    private void requireNoParent(Category category) {
+        if (category.getParent() != null) {
+            throw new BusinessRuleException("Categories can only be nested two levels deep");
+        }
+    }
+
+    private void requireSameKindAsParent(Category parent, CategoryKind kind) {
+        if (parent.getKind() != kind) {
+            throw new BusinessRuleException("Child categories must be the same kind as the parent");
+        }
+    }
+
+    private void requireNoChildren(Category category, String message) {
+        if (categoryRepository.existsByParentId(category.getId())) {
+            throw new BusinessRuleException(message);
+        }
     }
 }
